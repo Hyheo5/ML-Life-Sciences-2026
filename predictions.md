@@ -24,3 +24,15 @@ This file records pre-experiment predictions and their reasoning **before** runn
 - **Outcome (`B1.1–B1.2`, `Fig B1.1`):**
   - **Confirmed:** Training margins are $51.0\%$ HIV-positive ($219/429$) and $36.6\%$ active TB ($157/429$, vs. $133$ LTBI and $139$ other diseases). Across the 12 cells, all four non-TB control subgroups in Malawi are the smallest—`other disease × HIV+ × Malawi` ($n=24$), `other disease × HIV− × Malawi` ($n=27$), and `LTBI × HIV− × Malawi` ($n=28$)—compared with up to $n=49$ in `other disease × HIV+ × South Africa`.
   - Because Malawi consequently has higher active TB prevalence ($43.2\%$) than South Africa ($31.4\%$), metadata-only logistic regression on `HIV * Country` reaches **$\text{ROC AUC} = 0.564 \pm 0.010$** ($0.560 \pm 0.008$ additive), right inside the predicted $0.53\text{--}0.60$ window, though with $0\%$ specificity when forced to $\ge 90\%$ sensitivity.
+
+---
+
+## P1 — Project B Phase 1.3 Prediction (Before PCA)
+
+### P1.1 — Project B (`B1.3`): Dominant PCA variation and HIV-separating genes
+- **Prediction (written before running PCA on Project B expression):**
+  1. On compressed and standardized probe intensities, **PC1** ($\approx 10\text{--}20\%$ PVE) will capture broad **myeloid / inflammatory blood activation**—separating `active tuberculosis` (and acutely ill `other disease` patients) from asymptomatic `latent TB infection`, rather than isolating active TB cleanly from `other disease`.
+  2. **`hiv_status`** will separate clearly along one of the top principal components (**PC2 or PC3**), whereas **`country`** (South Africa vs. Malawi) will show weaker separation on the leading PCs because quantile normalisation aligns global array distributions across sites (aside from secondary case-mix differences).
+  3. The probes with the largest loadings on the PC separating `hiv_status` will share a **Type I interferon-stimulated gene (ISG) antiviral response** (e.g., *IFI44L, IFI27, ISG15, OAS1–3, MX1, IFIT, RSAD2*) and/or **CD4+/CD8+ T-cell lymphocyte transcripts**, reflecting chronic HIV viraemia and CD4 depletion—which directly overlaps with interferon-driven TB signatures.
+- **Why:** Whole-blood transcriptomes are first dominated by neutrophil-to-lymphocyte ratio shifts during active systemic infection (`active TB` and `other disease` vs. healthy `LTBI`), while untreated HIV infection constitutively activates Type I interferon pathways and alters T-cell abundance across hundreds of co-regulated transcripts, forming a high-variance latent factor in PCA.
+- **Outcome:** *(Pending `B1.3` PCA and probe-loading lookup.)*

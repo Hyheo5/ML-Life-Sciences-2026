@@ -40,3 +40,28 @@ This file records pre-experiment predictions and their reasoning **before** runn
     1. **PC1 ($9.8\%$ PVE)** did *not* reflect clinical disease ($\text{AUC} \le 0.61$ for all metadata variables); its top loadings were unannotated low-intensity probes reflecting technical background hybridization across thousands of unexpressed probes once scaled to unit variance. **Acute clinical illness** appeared cleanly on **PC2 ($6.2\%$ PVE, `LTBI` vs. sick $\text{AUC} = 0.879$)**—and just as predicted, separated asymptomatic `LTBI` from *both* `active tuberculosis` and symptomatic `other disease` ($\text{TB vs. rest AUC} = 0.654$).
     2. **Country separated earlier than predicted (`PC3` $4.5\%$, $\text{AUC}=0.734$; `PC5` $2.6\%$, $\text{AUC}=0.837$), ahead of HIV (`PC7` $1.5\%$, $\text{AUC}=0.798$):** Quantile normalisation equalizes each *patient's* marginal probe histogram, **not** individual probe means across sites, leaving site/collection differences between South Africa and Malawi intact on `PC3`/`PC5`.
   - **Strongly confirmed on HIV biology (`PC7`):** Almost every top annotated gene elevated on the HIV-separating axis (`IFI35`, `LY6E`, `ISG15`, `IFI6`, `OASL`, `UBE2L6`, `SERPING1`, `RTP4`, `SPATS2L`, `OTOF`, plus T-cell activation marker `CD38`; and `IFI27`, `IFI44L`, `RSAD2`, `IFIT1/3`, `OAS3` in unstandardized $\log_2$ PCA) is a **Type I Interferon-Stimulated Gene (ISG)**, confirming chronic HIV interferon activation that overlaps host TB signatures.
+
+---
+
+## P2 — Project B Phase 2 Predictions (Before Running B2.1–B2.3)
+
+### P2.1 — Project B (`B2.1`): Sweeney 3-gene score overall vs. HIV-positive and HIV-negative patients
+- **Prediction (written before computing the Sweeney score):**
+  1. The training-free 3-gene contrast $\text{score} = (\text{GBP5} + \text{DUSP3})/2 - \text{KLF2}$ will substantially beat the $0.564$ metadata floor, achieving overall **$\text{ROC AUC} \approx 0.85\text{--}0.92$**.
+  2. Performance will be **noticeably weaker in HIV-positive than in HIV-negative patients** ($\Delta\text{AUC} \approx 0.03\text{--}0.08$ lower, and lower specificity at $90\%$ sensitivity in HIV+).
+- **Why:** `GBP5` is an interferon-inducible GTPase. In `B1.3` (`PC7`), we saw that HIV-positive patients exhibit constitutive Type I interferon activation even without active TB, which should elevate baseline `GBP5` in HIV+ controls (`LTBI` and `other disease`) and compress separation from active TB.
+- **Outcome:** *(Pending `B2.1` evaluation.)*
+
+### P2.2 — Project B (`B2.2`): Train in one country, test in the other (`LogisticRegression`)
+- **Prediction (written before training baseline `LogisticRegression`):**
+  1. Standardized $L_2$-penalized `LogisticRegression` across all $47{,}323$ probes will achieve high pooled 5-fold stratified CV discrimination ($\text{ROC AUC} \approx 0.90\text{--}0.95$), **outperforming both cross-country transfers** (`South Africa -> Malawi` and `Malawi -> South Africa`).
+  2. I expect a **moderate drop in ranking ($\Delta\text{AUC} \approx 0.03\text{--}0.08$)**—slightly worse when training on Malawi ($n=190$, with only $51$ `other disease` controls) and testing on South Africa ($n=239$, with $88$ `other disease` controls)—accompanied by a **much sharper shift in fixed-threshold Sensitivity/Specificity**.
+- **Why:** Two distinct mechanisms seen in Phase 1 should hurt cross-country generalization: (i) **clinical case-mix / base-rate shift** (`B1.1`: Malawi is $43.2\%$ active TB with fewer `other disease` mimics, whereas South Africa is $31.4\%$ active TB with a larger `other disease` share), shifting intercept calibration $w_0$, and (ii) **site-specific probe shifts** (`B1.3`: `country` strongly drives `PC3` at $\text{AUC}=0.734$ and `PC5` at $\text{AUC}=0.837$), projecting onto dense high-dimensional weights $\boldsymbol{w}$ and shifting decision logits $w_0 + \boldsymbol{w}^T\boldsymbol{x}$.
+- **Outcome:** *(Pending `B2.2` evaluation and hypothesis-separation tests.)*
+
+### P2.3 — Project B (`B2.3`): Choosing the decision threshold on evaluation vs. training folds
+- **Prediction (written before comparing threshold rules):**
+  1. Selecting the probability/score threshold $\hat{c}$ on the evaluation samples to maximize specificity at $\text{Sensitivity} \ge 0.90$ will **optimistically inflate specificity by $\approx 3\text{--}8$ percentage points** (and guarantee $\ge 90\%$ apparent sensitivity in every fold) compared with selecting $\hat{c}_k$ strictly inside each training fold.
+  2. Under leak-free training-fold selection, outer validation sensitivity will fluctuate around $0.90$ across folds (dipping below $0.90$ in roughly half the folds because each validation fold contains only $\approx 31$ active TB cases, where $1$ patient changes sensitivity by $\approx 3.2\%$). Moreover, for $p \gg n$ `LogisticRegression`, threshold calibration must use **inner out-of-fold** training probabilities rather than raw training resubstitution probabilities, because resubstitution probabilities overfit toward $0$ and $1$.
+- **Why:** Picking $\hat{c} = \max\{c : \widehat{\text{TPR}}_{\text{val}}(c) \ge 0.90\}$ exploits the exact empirical step locations of the ~31 validation positives on the ROC staircase (order-statistic optimism, Lecture 5 & Lab 4 Task 3b), turning evaluation labels into a 1-parameter fit.
+- **Outcome:** *(Pending `B2.3` evaluation.)*

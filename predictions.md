@@ -70,3 +70,16 @@ This file records pre-experiment predictions and their reasoning **before** runn
 - **Why:** Picking $\hat{c} = \max\{c : \widehat{\text{TPR}}_{\text{val}}(c) \ge 0.90\}$ exploits the exact empirical step locations of the ~31 validation positives on the ROC staircase (order-statistic optimism, Lecture 5 & Lab 4 Task 3b), turning evaluation labels into a 1-parameter fit.
 - **Outcome (`B2.3`, `table_b2_3`, `fig_B2_3_threshold_leakage.png`):**
   - **Confirmed across all predictions:** Post-hoc evaluation-fold thresholding inflates specificity at $\ge 90\%$ sensitivity by **$+3.0$ percentage points** on `LogisticRegression` ($81.7\% \to 78.7\%$) and **$+1.4$ points** on Sweeney ($79.4\% \to 78.0\%$), and inflates unconstrained max-Youden's $J$ by **$+7.0$ points** on `LogisticRegression` ($0.758 \to 0.688$) and **$+3.3$ points** on Sweeney ($0.716 \to 0.682$). Under leak-free training-fold selection, validation sensitivity dips below $0.90$ in $2/5$ folds for Sweeney ($0.898 \pm 0.027$) and $1/5$ folds for `LogisticRegression` ($0.929 \pm 0.043$). Finally, naive training *resubstitution* probabilities on `LogisticRegression` ($p \gg n$) overfit to $\approx 1.00$ and collapse validation sensitivity to **$37.0\% \pm 13.3\%$**, proving inner-OOF threshold calibration is indispensable.
+
+---
+
+## P3 — Project A Phase 1.3 Prediction (Before Running Woman vs. Week Variance Share)
+
+### P3.1 — Project A (`A1.3`): Share of gene variance explained by woman vs. gestational age
+- **Prediction (written before computing per-gene variance shares across the 32,830 genes):**
+  1. Across nearly all $32{,}830$ genes ($>95\%$), the raw fraction of variance explained by `woman_id` ($R^2_{\text{woman}}$) will substantially exceed the fraction explained by `gestational_age` ($R^2_{\text{GA}}$). Specifically, I expect median $R^2_{\text{woman}} \approx 0.35\text{--}0.55$, whereas median $R^2_{\text{GA}}$ will sit below $0.02$.
+  2. Only a small tail of pregnancy- and immune-regulated transcripts ($<1\text{--}2\%$ of genes) will achieve substantial gestational-age variance ($R^2_{\text{GA}} > 0.20$).
+- **Why:** Two mechanisms compound here:
+  1. *Biological:* Whole-blood gene expression has strong stable person-specific baselines driven by host genetics (eQTLs) and baseline leukocyte subset proportions, whereas pregnancy remodels a focused subset of innate immune, neutrophil, erythroid, and placental cell-free RNA transcripts across weeks.
+  2. *Statistical degrees of freedom (Lecture 3):* Grouping $n=367$ samples into $G=78$ women uses $G - 1 = 77$ degrees of freedom, so even pure white noise has expected $\mathbb{E}[R^2_{\text{woman}}] = \frac{77}{366} = 0.210$, whereas linear regression on GA uses $1$ degree of freedom ($\mathbb{E}[R^2_{\text{GA}}] = \frac{1}{366} = 0.0027$). Checking adjusted $R^2$ alongside raw $R^2$ will verify genuine biological donor repeatability well above the $0.210$ null baseline.
+- **Outcome:** *(Pending `A1.3` computation.)*

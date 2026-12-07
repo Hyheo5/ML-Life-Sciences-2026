@@ -85,3 +85,26 @@ This file records pre-experiment predictions and their reasoning **before** runn
 - **Outcome (`A1.3`, `var_df_a`, `fig_A1_3_woman_vs_week.png`):**
   - **Strongly confirmed on woman dominance:** Raw $R^2_{\text{woman}} > R^2_{\text{GA}}$ held for **$100.00\%$ ($32{,}830 / 32{,}830$) of all genes** (median $R^2_{\text{woman}} = 0.308$, mean $0.340$, reaching $0.945$ on `HLA-DRB5` and $0.942$ on `FCGR3B`, with $3{,}720$ genes $>0.50$). Even after adjusting for $77$ vs. $1$ degrees of freedom, adjusted $R^2_{\text{woman, adj}}$ (median $0.123$, mean $0.164$) exceeded $R^2_{\text{GA, adj}}$ on **$93.62\%$** of genes.
   - **Refuted & explained on single-gene GA ceiling:** Median $R^2_{\text{GA}}$ was $0.0021$ as predicted ($<0.02$), **but zero genes exceeded $R^2_{\text{GA}} > 0.20$**—the strongest GA gene in maternal blood was `MCEMP1` ($R^2_{\text{GA}} = 0.165$, $r = +0.406$), followed by `ABCG1` ($0.145$) and `SKIL` ($0.141$). Inspecting the joint model `woman + GA` explains why: even `MCEMP1` and `ABCG1` carry $54.9\%$ and $56.3\%$ between-woman baseline variance ($R^2_{\text{joint}} = 0.701$ and $0.732$), placing a hard ceiling on how much marginal variance GA alone can explain in any single unpersonalized transcript across different women.
+
+---
+
+## P4 — Project A Phase 2 Predictions (Before Running A2.1–A2.3)
+
+### P4.1 — Project A (`A2.1`): Split by sample vs. split by woman across baseline models
+- **Prediction (written before running baseline models under sample vs. woman splits):**
+  1. Splitting by woman (the only deployment-faithful split, since all 71 test women are unseen) will yield higher RMSE than random sample-level `KFold(5)` across every expression baseline, while `DummyRegressor` (mean) will show $\Delta\text{RMSE} \approx 0.0$ weeks ($\text{RMSE} \approx 8.1\text{--}8.3$ weeks).
+  2. The sample-split optimism gap ($\Delta\text{RMSE} = \text{RMSE}_{\text{woman}} - \text{RMSE}_{\text{sample}}$) will be **largest for distance-based `KNeighborsRegressor`** ($\approx 1.0\text{--}2.5$ weeks, performing near the mean baseline under woman split) and **dense `Ridge`** ($\approx 0.4\text{--}1.5$ weeks), and **smallest for sparse `Lasso`** ($\approx 0.1\text{--}0.5$ weeks, which should also give the lowest woman-split RMSE among simple baselines).
+- **Why:** In `A1.3`, $100\%$ of genes had $R^2_{\text{woman}} > R^2_{\text{GA}}$ ($3{,}720$ genes with $R^2_{\text{woman}} > 0.50$). Under a random sample split, $\approx 4$ of a woman's $5$ visits stay in the training fold: `k-NN` matches a test visit to the same woman's adjacent training visits, and dense `Ridge` ($p=32{,}830 \gg n$) can exploit donor-fingerprint genes to memorize each woman's average GA, whereas `Lasso` soft-thresholds pure donor-fingerprint genes (`HLA-DRB5`, $R^2_{\text{GA}} \approx 0$) toward zero.
+- **Outcome:** *(Pending `A2.1` evaluation.)*
+
+### P4.2 — Project A (`A2.2`): Nearest-neighbour same-woman rate in expression space
+- **Prediction (written before computing pairwise expression distances):**
+  - Under sample-level 5-fold CV, although random chance of picking another visit from the same woman is only **$\approx 1.2\%$** ($\approx 3.8 / 294$), I expect **$65\%\text{--}85\%$** of all test samples (note that $8/367 = 2.2\%$ come from single-visit `batch=32` women who have $0$ other visits in the dataset, capping the theoretical maximum at $97.8\%$) to have **another sample from the exact same woman** as their Euclidean 1-nearest neighbour in standardized expression space, versus **$0.0\%$** by construction under woman-grouped splitting.
+- **Why:** Euclidean squared distance across $32{,}830$ standardized genes sums differences over $3{,}720+$ high-repeatability donor genes ($R^2_{\text{woman}} > 0.50$) and $<50$ moderate GA genes ($R^2_{\text{GA}} \in [0.08, 0.165]$), so within-woman distance is vastly smaller than between-woman distance regardless of gestational week.
+- **Outcome:** *(Pending `A2.2` nearest-neighbour audit.)*
+
+### P4.3 — Project A (`A2.3`): Pre-CV gene screening on all training data vs. in-fold selection
+- **Prediction (written before comparing leaky vs. in-fold feature screening):**
+  - Under woman-grouped 5-fold CV, filtering the top-$K$ genes most correlated with GA ($K \in \{20, 50, 100, 500\}$) **once on all 367 training samples before CV** will artificially reduce reported RMSE by **$\approx 0.4\text{--}1.2$ weeks** compared with filtering strictly inside each training fold—with the severest optimism at small $K$ ($K=20\text{--}50$).
+- **Why:** Because individual GA correlations are modest ($\max R^2_{\text{GA}} = 0.165$ out of $p = 32{,}830$ genes), ranking all $32{,}830$ genes using validation-fold labels promotes genes whose random donor noise happens to align with validation women's GA values (Lecture 5 Slide 44 & Varma & Simon 2006).
+- **Outcome:** *(Pending `A2.3` evaluation.)*

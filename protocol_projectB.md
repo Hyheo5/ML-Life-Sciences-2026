@@ -1,0 +1,19 @@
+# Frozen Validation Protocol — Project B (`GSE37250`, Active Tuberculosis)
+
+*Committed at the end of Phase 2 (`B2.4`). Every Phase 3–5 model, 4-gene panel, HIV strategy, and final test-set threshold is evaluated strictly under this protocol; any future deviation must be logged in `decisions.md` with its empirical reason.*
+
+## 1. Data Split & Leak-Free Pipeline Encapsulation
+- **Outer evaluation split:** **5-fold Jointly Stratified Cross-Validation** (`StratifiedKFold(n_splits=5, shuffle=True, random_state=42)`) stratified on the **12-cell composite clinical-geographic variable** `disease_state × hiv_status × country`. This preserves the exact proportions of Active TB ($36.6\%$), LTBI ($31.0\%$), Other Disease ($32.4\%$), HIV+ ($51.0\%$), and country ($55.7\%$ South Africa, $44.3\%$ Malawi) across every fold (`D-B1`), preventing small Malawi non-TB cells ($n=24\text{--}29$) from clustering unevenly. *(Leave-one-country-out evaluation `SA <-> Malawi` is retained as a secondary Phase 4 external-transfer diagnostic rather than the primary split because the held-back test set draws from both countries in matching proportions.)*
+- **In-fold preprocessing:** Raw Illumina intensities are transformed via stateless cofactor-scaled base-2 inverse hyperbolic sine $g(x) = \text{arcsinh}(x/50)/\ln 2$ (`D-B2`), followed by `StandardScaler()` (and any feature screening, `PCA`, or expressed-probe gene aggregation with training-fold median $>50$, `D-B3`) fitted **exclusively inside each training fold** via `scikit-learn` `Pipeline`.
+
+## 2. Evaluation Metrics & Baseline Bars to Beat
+All outer-fold metrics are reported as **mean ± SD (`ddof=1`) across the 5 outer folds**, both **overall** and **disaggregated by `hiv_status` (HIV-positive vs. HIV-negative)**:
+1. **Primary ranking metric:** **ROC AUC** (threshold-free Wilcoxon–Mann–Whitney pairwise ranking probability).
+2. **Primary clinical operating-point metrics:** **Specificity** and **realized Sensitivity** at the training-calibrated **WHO triage threshold** (target $\ge 90\%$ sensitivity, benchmark $\ge 70\%$ specificity).
+3. **Mandatory bars:** Every candidate model must clear both the **metadata-only floor** ($\text{ROC AUC} = 0.564 \pm 0.010$, `B1.2`) and the **no-training 3-gene Sweeney bar** ($\text{ROC AUC} = 0.913 \pm 0.024$ overall; $0.890 \pm 0.030$ in HIV+; $0.937 \pm 0.041$ in HIV−; leak-free specificity $78.0\%$ at $89.8\%$ sensitivity, `B2.1`).
+
+## 3. Nested Hyperparameter Tuning & Leak-Free Threshold Selection
+- **Inner hyperparameter loop:** Inside each outer training fold ($n_{\text{train}} \approx 343$), hyperparameters ($\lambda, \alpha, C, \gamma$, tree depth, panel size) are tuned via an **inner 5-fold 12-cell `StratifiedKFold`** (`GridSearchCV` / `RandomizedSearchCV`, `scoring="roc_auc"`). When inner CV curves are flat within fold noise, we apply the **one-standard-error (1-SE) rule** to select the simpler / more strongly regularized specification (crucial against dense high-dimensional batch absorption seen in `B2.2`).
+- **Inner-OOF decision threshold rule (`B2.3`):** With the tuned pipeline fixed on outer training fold $k$, we compute **inner 5-fold out-of-fold predicted probabilities** $\hat{p}^{\text{inner-OOF}}_i$ on outer training fold $k$ (never in-sample resubstitution probabilities, which overfit to $0/1$ when $p \gg n$ and collapsed sensitivity to $37.0\%$ in `B2.3`) and set:
+  $$\hat{c}_k = \max\left\{c \in [0, 1] \;:\; \widehat{\text{TPR}}_{\text{inner-OOF}}(c) \ge 0.90\right\}.$$
+  Threshold $\hat{c}_k$ is applied untouched to outer validation fold $k$. For the final Phase 5 submission on `projectB_test_expression.csv.gz`, the model is refit on all $429$ training samples using nested-validated hyperparameters and its frozen threshold $\hat{c}_{\text{final}}$ is determined via 5-fold out-of-fold probabilities on the $429$ training samples.

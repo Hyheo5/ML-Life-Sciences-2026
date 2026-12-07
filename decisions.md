@@ -17,6 +17,17 @@ Every preprocessing, probe-aggregation, data-splitting, evaluation-metric, thres
 - **Evidence & Justification (`A1.1–A1.2`, `table_a1_1`, [fig_A1_2_sampling_timeline.png](figures/fig_A1_2_sampling_timeline.png)):**
   - `projectA_test_metadata.csv` does not provide `group` at test time, so the deployed model must predict GA across both healthy and complicated pregnancies. However, because $0\%$ of complicated-pregnancy samples reach $\ge 37$ weeks (and $0\%$ of `Early_Preeclampsia` exceed $33.4$ weeks), unstratified folds could unevenly distribute late-term `Control` samples across validation splits.
 
+### D-A3 — Split strictly by `woman_id` using 5-fold `StratifiedGroupKFold` (stratified on pregnancy `group`)
+- **Decision:** Keep all blood draws of each `woman_id` together in a single fold using `StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42)` stratified on pregnancy `group`, rejecting both sample-level `KFold` and unstratified `GroupKFold`.
+- **Evidence & Justification (`A1.3`, `A2.1–A2.2`, `table_a2_1`, [fig_A1_3_woman_vs_week.png](figures/fig_A1_3_woman_vs_week.png), [fig_A2_1_2_split_and_1nn.png](figures/fig_A2_1_2_split_and_1nn.png)):**
+  1. *Why woman-grouped over sample-random:* The held-out test set comprises $71$ completely unseen women, and $100\%$ of genes have $R^2_{\text{woman}} > R^2_{\text{GA}}$ (`A1.3`). Under sample `KFold(5)`, $35.7\%$ of test visits ($29.5\times$ random chance; $59.7\%$ in $\log_2$ RMA) have another visit from the same woman as their 1-NN, allowing sparse linear models (`Lasso`, $\alpha=0.30\text{--}0.50$) to cancel personal donor intercepts and understate true unseen-woman RMSE by $0.45\text{--}0.61$ weeks.
+  2. *Why `StratifiedGroupKFold` over plain `GroupKFold`:* Plain `GroupKFold(5)` places **$18$ `Early_Preeclampsia` samples into Fold 1 and $0$ into Fold 4** (and $4$ vs. $27$ `PPROM` samples), whereas `StratifiedGroupKFold(5)` balances every fold to $32\text{--}33$ `Control`, $17\text{--}21$ `PPROM`, $15\text{--}16$ `sPTD`, and $6\text{--}9$ `Early_Preeclampsia` samples.
+
+### D-A4 — Freeze Project A nested CV protocol, RMSE/MAE/$R^2$ metrics, and in-fold `Pipeline` selection (`protocol_projectA.md`)
+- **Decision:** Encapsulate `StandardScaler` and all feature screening/selection strictly inside `Pipeline`, tune hyperparameters via an inner 5-fold `StratifiedGroupKFold` (`scoring="neg_root_mean_squared_error"`) with the 1-SE parsimony rule, and report outer-fold **RMSE (primary)**, **MAE**, and **$R^2$** (mean ± SD, `ddof=1`).
+- **Evidence & Justification (`A2.1`, `A2.3`, `table_a2_3`, [fig_A2_3_selection_leakage.png](figures/fig_A2_3_selection_leakage.png)):**
+  - Pre-CV univariate screening across all $367$ samples optimistically deflates woman-split RMSE by $+0.21\text{--}0.53$ weeks ($+0.42$ wks at $K=20$, where fold-to-fold gene Jaccard overlap is only $0.364$). Meanwhile, weaker `Lasso` regularization ($\alpha=0.30$) exhibits $2.4\times$ more donor-intercept overfitting ($+0.61$ wks gap) than stronger regularization ($\alpha=0.80$, $+0.25$ wks gap and best woman-split RMSE $= 6.715$ wks), justifying the 1-SE preference for stronger shrinkage.
+
 ---
 
 ## Project B — Active Tuberculosis from Blood Signature (`GSE37250`)

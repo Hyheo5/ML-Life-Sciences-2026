@@ -1,0 +1,17 @@
+# Frozen Validation Protocol — Project A (`GSE149440`, Gestational Age)
+
+*Committed at the end of Phase 2 (`A2.4`). Every Phase 3–5 model, 20-gene panel, residual correction, and clinical-group analysis is evaluated strictly under this protocol; any future deviation must be logged in `decisions.md` with its empirical reason.*
+
+## 1. Data Split & Leak-Free Pipeline Encapsulation
+- **Outer evaluation split:** **5-fold Woman-Grouped, Clinical-Group-Stratified Cross-Validation** (`StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42)`), grouping strictly by `woman_id` while stratifying women across pregnancy `group` (`Control`, `PPROM`, `sPTD`, `Early_Preeclampsia`). Keeping every woman's $1\text{--}7$ longitudinal visits together matches clinical deployment and the held-out test set ($71$ completely unseen women), preventing donor-identity leakage (`A2.1–A2.2`), while clinical-group stratification eliminates the severe fold imbalance of plain `GroupKFold` (`D-A3`).
+- **Features & in-fold preprocessing:** Use only the $32{,}830$ $\log_2$ RMA gene-expression features (excluding `batch`, which is confounded with the 16-woman `batch=32` `Control`-only subcohort absent in test, `D-A1`). Feature standardization (`StandardScaler()`) and any univariate gene filtering, `PCA`, or embedded sparse selection (`Lasso`) are encapsulated **strictly inside `scikit-learn` `Pipeline`** on each training fold (`A2.3`).
+
+## 2. Evaluation Metrics & Baseline Bars
+All outer-fold metrics are reported as **mean ± SD (`ddof=1`) across the 5 outer folds** (alongside pooled out-of-fold predictions for Phase 4 residual diagnostics):
+1. **Primary metric:** **Root Mean Squared Error (RMSE, in weeks)** — matches the $L_2$ squared-error objective of regularized regression and penalizes clinically dangerous large dating errors.
+2. **Secondary metrics:** **Mean Absolute Error (MAE, in weeks)** — directly interpretable average dating error in weeks and robust to outlier visits — and **$R^2$** (connecting directly to the regression-to-the-mean slope $\text{Cov}(\hat{y}, y)/\text{Var}(y) = R^2$ in Phase 4).
+3. **Mandatory bars:** Models must beat the **training-mean floor** (`DummyRegressor`: $\text{RMSE} = 8.391 \pm 0.298$ wks, $\text{MAE} = 7.037$ wks) and benchmark against the untuned Phase 2 sparse linear bar (`Lasso(alpha=0.80)`: $\text{RMSE} = 6.715 \pm 0.394$ wks, $\text{MAE} = 5.349$ wks).
+
+## 3. Nested Hyperparameter Tuning
+- **Inner tuning loop:** Inside each outer training fold ($\approx 62$ women, $\approx 294$ samples), hyperparameters ($\lambda$ for `Ridge`/`KernelRidge`, $\alpha \le \alpha_{\max} \approx 3.40$ for `Lasso`, `C`/`epsilon`/`gamma` for `SVR`, number of PCs for `PCR`, tree depth/shrinkage for tree ensembles, and panel selection parameters for the $\le 20$-gene panel in `A3.2`) are tuned via an **inner 5-fold `StratifiedGroupKFold`** (`GridSearchCV` / `RandomizedSearchCV`, `scoring="neg_root_mean_squared_error"`).
+- **Parsimony tie-breaker:** When inner CV RMSE curves are flat within fold-to-fold noise, we apply the **one-standard-error (1-SE) rule** to choose the simpler / more strongly regularized specification, curbing the donor-offset memorization observed at weaker `Lasso` penalties (`A2.1`). For Phase 5 test predictions (`projectA_test_expression.csv.gz`), the winning model family is refit on all $367$ training samples ($78$ women) with hyperparameters selected via 5-fold `StratifiedGroupKFold` on the full training set.
